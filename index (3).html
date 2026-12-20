@@ -1,0 +1,1134 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Hana Apr Motor</title>
+<meta name="claude:search" content="Aplikasi pencatatan keuangan usaha jual beli motor bekas. Bisa mencatat pembelian motor, biaya perbaikan, penjualan dan cicilan pembeli, biaya operasional, prive dan setoran modal. Dashboard menampilkan laba, arus kas, piutang berdasarkan umur, dan umur stok, dengan periode per hari, bulan, tahun atau rentang tanggal. Mirip program kasir dan laporan dealer atau showroom motor.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: kepala dan tab, bar periode, lalu isi per tab. Ringkasan berisi angka utama, grafik 12 bulan, piutang, kas, biaya, stok. Tab lain berisi formulir dan tabel. */
+:root {
+  --bg: #eef2f3;
+  --surface: #ffffff;
+  --fg: #14232b;
+  --muted: #5a6a72;
+  --line: #dae2e5;
+  --accent: #0b6e6e;
+  --accent-soft: #dff1f0;
+  --c1: #0b6e6e;
+  --c2: #d58a1f;
+  --c3: #3c5a8a;
+  --good: #1b7f4b;
+  --good-soft: #e1f3e9;
+  --warn: #9a5b00;
+  --warn-soft: #fbefd6;
+  --bad: #b3261e;
+  --bad-soft: #fbe4e2;
+  --orange: #c4601f;
+  --on-accent: #ffffff;
+  --font-head: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e181d; --surface: #152228; --fg: #e5edf0; --muted: #93a5ad; --line: #263840;
+    --accent: #55c2c0; --accent-soft: #17383a; --c1: #55c2c0; --c2: #e8a948; --c3: #8fb0e3;
+    --good: #5cc98a; --good-soft: #163626; --warn: #e8b05a; --warn-soft: #3a2c12;
+    --bad: #f08a82; --bad-soft: #401c19; --orange: #e08a4a; --on-accent: #08201f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e181d; --surface: #152228; --fg: #e5edf0; --muted: #93a5ad; --line: #263840;
+  --accent: #55c2c0; --accent-soft: #17383a; --c1: #55c2c0; --c2: #e8a948; --c3: #8fb0e3;
+  --good: #5cc98a; --good-soft: #163626; --warn: #e8b05a; --warn-soft: #3a2c12;
+  --bad: #f08a82; --bad-soft: #401c19; --orange: #e08a4a; --on-accent: #08201f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; margin: 0;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { font-family: var(--font-head); margin: 0; text-wrap: balance; }
+h1 { font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+.ro [data-write] { display: none !important; }
+
+.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+.top .sub { color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); }
+.status { color: var(--muted); font-size: 12px; }
+.status.bad { color: var(--bad); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 9px 14px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--fg); }
+.tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+.panel-head .note { color: var(--muted); font-size: 12px; }
+.explain { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
+.stackv { display: flex; flex-direction: column; gap: 16px; }
+
+/* periode */
+.periodbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pick input { width: auto; }
+.pick input[type="number"] { width: 92px; }
+.plabel { color: var(--muted); font-size: 13px; margin-left: auto; }
+.plabel strong { color: var(--fg); font-weight: 600; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.seg button, .btn {
+  font: inherit; font-weight: 500; cursor: pointer; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn { font-size: 13px; font-weight: 600; padding: 6px 11px; white-space: nowrap; color: var(--accent); }
+.btn:hover { background: var(--accent-soft); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--bad); }
+.btn.danger:hover { background: var(--bad-soft); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn.icon { padding: 6px 11px; font-size: 16px; line-height: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* formulir */
+form { margin: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field .hintx { font-size: 12px; color: var(--muted); min-height: 1em; }
+.span2 { grid-column: span 2; }
+@media (max-width: 520px) { .span2 { grid-column: auto; } }
+input, select {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; width: 100%; min-width: 0;
+}
+.formfoot { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 14px; }
+.err { color: var(--bad); font-size: 13px; margin: 0; }
+.cols-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.kpi .label { color: var(--muted); font-size: 12px; font-weight: 500; }
+.kpi .val { font-family: var(--font-head); font-size: 22px; white-space: nowrap; font-weight: 600; margin-top: 4px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.kpi .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.kpi.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.kpi.main .label, .kpi.main .hint { color: inherit; opacity: 0.82; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+.cols-even { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 820px) { .cols, .cols-even, .cols-form { grid-template-columns: minmax(0, 1fr); } }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart text { fill: var(--muted); font-family: var(--font-body); font-size: 11px; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .zero { stroke: var(--muted); stroke-width: 1; }
+svg.chart .month { fill: var(--fg); font-weight: 600; }
+svg.chart .dim { opacity: 0.3; }
+.b1 { fill: var(--c1); } .b2 { fill: var(--c2); } .b3 { fill: var(--c3); }
+
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row .meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.bar-row .meta span:last-child { color: var(--muted); white-space: nowrap; }
+.bar-track { height: 8px; background: var(--accent-soft); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--c2); border-radius: 4px; }
+
+.flow { display: flex; flex-direction: column; }
+.flow .row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.flow .row:last-child { border-bottom: 0; }
+.flow .row.total { font-weight: 600; font-size: 15px; }
+.flow .minus, .flow .plus { color: var(--muted); }
+.flow .row > span:last-child { text-align: right; white-space: nowrap; }
+
+.aging { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.age { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.age .t { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.age .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.age .v { font-family: var(--font-head); font-size: 18px; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
+.age .c { color: var(--muted); font-size: 12px; }
+.stackbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--accent-soft); margin-bottom: 16px; }
+.stackbar span { display: block; height: 100%; }
+.progress { height: 6px; background: var(--accent-soft); border-radius: 3px; overflow: hidden; margin-top: 5px; min-width: 110px; }
+.progress span { display: block; height: 100%; background: var(--c1); border-radius: 3px; }
+.hist { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.hist li { white-space: nowrap; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; }
+table.wide { min-width: 820px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th.r, td.r { text-align: right; }
+td .sub { color: var(--muted); font-size: 12px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.neutral { background: var(--accent-soft); color: var(--accent); }
+.empty { color: var(--muted); padding: 14px 0; }
+.emptybox { text-align: left; }
+.emptybox p { margin: 6px 0 14px; color: var(--muted); max-width: 60ch; }
+.foot { color: var(--muted); font-size: 12px; }
+
+/* jendela isian */
+.overlay {
+  position: fixed; inset: 0; background: rgba(8, 18, 22, 0.6); z-index: 50; overflow-y: auto;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding-block: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.modal { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; width: 100%; max-width: 540px; padding: 18px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.minfo { color: var(--muted); font-size: 13px; margin: -6px 0 14px; }
+.mlist { margin: 0 0 16px; padding: 0; list-style: none; }
+.mlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mlist li:last-child { border-bottom: 0; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100% - 32px);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+}
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <div>
+      <h1>Hana Apr Motor</h1>
+      <div class="sub" style="font-size:13px;margin-top:2px">Sistem Pencatatan showroom Hana Apr</div>
+      <div class="sub"><span class="chip" id="sampleChip" hidden>Data contoh</span><span class="status" id="status">Memuat data…</span></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" data-act="clearSample" data-write id="btnClearSample" hidden>Hapus data contoh</button>
+      <button type="button" class="btn" data-act="csv" id="btnCsv" hidden>Unduh laba per motor (CSV)</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Menu">
+    <a href="#ringkasan" data-tab="ringkasan">Ringkasan</a>
+    <a href="#motor" data-tab="motor">Stok motor</a>
+    <a href="#penjualan" data-tab="penjualan">Penjualan dan piutang</a>
+    <a href="#biaya" data-tab="biaya">Biaya dan prive</a>
+  </nav>
+
+  <section class="panel periodbar" id="periodbar" aria-label="Periode laporan">
+    <div class="seg" id="modes" role="group" aria-label="Jenis periode">
+      <button type="button" data-mode="day">Hari</button>
+      <button type="button" data-mode="month">Bulan</button>
+      <button type="button" data-mode="year">Tahun</button>
+      <button type="button" data-mode="range">Rentang</button>
+      <button type="button" data-mode="all">Semua</button>
+    </div>
+    <div class="pick">
+      <button type="button" class="btn icon" id="pPrev" aria-label="Sebelumnya">‹</button>
+      <input type="date" id="pDay" aria-label="Pilih tanggal">
+      <input type="month" id="pMonth" aria-label="Pilih bulan">
+      <input type="number" id="pYear" min="2000" max="2100" step="1" aria-label="Pilih tahun">
+      <span class="pick" id="pRange"><input type="date" id="pFrom" aria-label="Dari tanggal"><span>sampai</span><input type="date" id="pTo" aria-label="Sampai tanggal"></span>
+      <button type="button" class="btn icon" id="pNext" aria-label="Berikutnya">›</button>
+      <button type="button" class="btn" id="pNow">Hari ini</button>
+    </div>
+    <div class="plabel" id="plabel"></div>
+  </section>
+
+  <!-- RINGKASAN -->
+  <main id="tab-ringkasan" class="stackv" hidden>
+    <section class="panel emptybox" id="emptyBox" hidden>
+      <h2>Belum ada data</h2>
+      <p>Mulai dengan mencatat motor yang dibeli. Kalau mau lihat dulu cara kerjanya, isi data contoh, lalu hapus kapan saja dengan satu tombol.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-act="goto" data-id="motor" data-write>Tambah motor pertama</button>
+        <button type="button" class="btn" data-act="sample" data-write>Isi data contoh</button>
+      </div>
+    </section>
+    <section class="kpis" id="kpis"></section>
+    <div class="cols">
+      <section class="panel">
+        <div class="panel-head"><h2>Laba per bulan</h2><span class="note" id="chartNote"></span></div>
+        <div class="legend">
+          <span><i style="background:var(--c1)"></i>Laba kotor</span>
+          <span><i style="background:var(--c2)"></i>Biaya operasional</span>
+          <span><i style="background:var(--c3)"></i>Laba bersih</span>
+        </div>
+        <div id="chart"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Dari laba kotor ke laba ditahan</h2></div>
+        <div class="flow num" id="flow"></div>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h2>Piutang cicilan</h2><span class="note" id="piutangTotal"></span></div>
+      <div class="aging" id="aging"></div>
+      <div class="stackbar" id="stackbar" role="img" aria-label="Komposisi umur piutang"></div>
+      <button type="button" class="btn" data-act="goto" data-id="penjualan">Lihat daftar piutang dan terima pembayaran</button>
+      <p class="explain">Posisi per hari ini, tidak berubah mengikuti periode.</p>
+    </section>
+    <div class="cols-even">
+      <section class="panel">
+        <div class="panel-head"><h2>Arus kas</h2><span class="note" id="cashNote"></span></div>
+        <div class="flow num" id="cash"></div>
+        <p class="explain">Laba dihitung saat motor terjual. Kas dihitung saat uang benar-benar diterima atau dibayar. Belum termasuk saldo kas awal.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Biaya operasional</h2><span class="note" id="opsTotal"></span></div>
+        <div class="bars" id="ops"></div>
+      </section>
+    </div>
+    <div class="cols-even">
+      <section class="panel">
+        <div class="panel-head"><h2>Prive dan setoran modal</h2></div>
+        <div class="flow num" id="ownerSum"></div>
+        <p class="explain">Prive tidak mengurangi laba bersih. Ia mengurangi laba yang tertahan di usaha.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Umur stok</h2><span class="note" id="ageStockNote"></span></div>
+        <div class="bars" id="ageStock"></div>
+        <p class="explain">Posisi per hari ini, dihitung dari tanggal beli.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- STOK MOTOR -->
+  <main id="tab-motor" class="stackv" hidden>
+    <section class="panel" data-write>
+      <div class="panel-head"><h2>Catat pembelian motor</h2></div>
+      <form id="fMotor" novalidate>
+        <div class="fields">
+          <div class="field span2"><label for="mNama">Merek, tipe, dan tahun</label><input id="mNama" type="text" placeholder="Honda Beat 2020" autocomplete="off"></div>
+          <div class="field"><label for="mNopol">Nomor polisi</label><input id="mNopol" type="text" placeholder="K 1234 AB" autocomplete="off"></div>
+          <div class="field"><label for="mRangka">Nomor rangka (opsional)</label><input id="mRangka" type="text" autocomplete="off"></div>
+          <div class="field"><label for="mTgl">Tanggal beli</label><input id="mTgl" type="date" data-today></div>
+          <div class="field"><label for="mBeli">Harga beli</label><input id="mBeli" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="mBeli-p"></span></div>
+          <div class="field"><label for="mPemasok">Beli dari (opsional)</label><input id="mPemasok" type="text" placeholder="Nama penjual atau showroom" autocomplete="off"></div>
+        </div>
+        <div class="formfoot"><button type="submit" class="btn primary">Simpan motor</button><p class="err" id="fMotor-err" role="alert"></p></div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Daftar motor</h2><span class="note" id="motorNote"></span></div>
+      <div class="seg" id="motorFilter" role="group" aria-label="Filter motor" style="margin-bottom:12px">
+        <button type="button" data-mf="tersedia">Tersedia</button>
+        <button type="button" data-mf="terjual">Terjual</button>
+        <button type="button" data-mf="semua">Semua</button>
+      </div>
+      <div class="scroll"><table class="wide" id="motorTable"></table></div>
+    </section>
+  </main>
+
+  <!-- PENJUALAN DAN PIUTANG -->
+  <main id="tab-penjualan" class="stackv" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Piutang cicilan</h2><span class="note" id="piutangTotal2"></span></div>
+      <div class="aging" id="aging2"></div>
+      <div class="stackbar" id="stackbar2" role="img" aria-label="Komposisi umur piutang"></div>
+      <div class="scroll"><table class="wide" id="piutang"></table></div>
+      <p class="explain">Posisi per hari ini, tidak berubah mengikuti periode. Umur dihitung dari tanggal jatuh tempo pelunasan.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Penjualan pada periode</h2><span class="actions"><span class="note" id="soldNote" style="align-self:center"></span><button type="button" class="btn primary" data-act="jual" data-write>Catat penjualan</button></span></div>
+      <div class="scroll"><table class="wide" id="sold"></table></div>
+    </section>
+  </main>
+
+  <!-- BIAYA DAN PRIVE -->
+  <main id="tab-biaya" class="stackv" hidden>
+    <div class="cols-form" data-write>
+      <section class="panel">
+        <div class="panel-head"><h2>Catat biaya operasional</h2></div>
+        <form id="fBiaya" novalidate>
+          <div class="fields">
+            <div class="field"><label for="bTgl">Tanggal</label><input id="bTgl" type="date" data-today></div>
+            <div class="field"><label for="bKat">Kategori</label>
+              <select id="bKat"><option>Sewa tempat</option><option>Gaji karyawan</option><option>Listrik &amp; air</option><option>Internet &amp; pulsa</option><option>Iklan &amp; promosi</option><option>Komisi sales</option><option>Transport</option><option>Perawatan showroom</option><option>Lain-lain</option></select></div>
+            <div class="field span2"><label for="bKet">Keterangan (opsional)</label><input id="bKet" type="text" autocomplete="off"></div>
+            <div class="field"><label for="bNom">Nominal</label><input id="bNom" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="bNom-p"></span></div>
+          </div>
+          <div class="formfoot"><button type="submit" class="btn primary">Simpan biaya</button><p class="err" id="fBiaya-err" role="alert"></p></div>
+        </form>
+        <p class="explain">Biaya perbaikan motor dicatat di tab Stok motor, bukan di sini.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Catat prive atau setoran modal</h2></div>
+        <form id="fOwner" novalidate>
+          <div class="fields">
+            <div class="field"><label for="oTgl">Tanggal</label><input id="oTgl" type="date" data-today></div>
+            <div class="field"><label for="oJenis">Jenis</label>
+              <select id="oJenis"><option value="prive">Prive (pemilik mengambil uang)</option><option value="setoran">Setoran modal (pemilik memasukkan uang)</option></select></div>
+            <div class="field span2"><label for="oKet">Keterangan (opsional)</label><input id="oKet" type="text" autocomplete="off"></div>
+            <div class="field"><label for="oNom">Nominal</label><input id="oNom" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="oNom-p"></span></div>
+          </div>
+          <div class="formfoot"><button type="submit" class="btn primary">Simpan</button><p class="err" id="fOwner-err" role="alert"></p></div>
+        </form>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h2>Biaya operasional pada periode</h2><span class="note" id="biayaNote"></span></div>
+      <div class="scroll"><table id="biayaTable"></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Prive dan setoran modal pada periode</h2><span class="note" id="ownerNote"></span></div>
+      <div class="scroll"><table id="ownerTable"></table></div>
+    </section>
+  </main>
+
+  <p class="foot">Modal motor = harga beli + semua biaya perbaikan motor itu. Pembayaran cicilan tidak mengubah laba, hanya mengurangi piutang dan menambah kas. Data tersimpan di artifact ini dan dilihat bersama oleh orang yang diberi akses.</p>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="mhead"><h2 id="mTitle"></h2><button type="button" class="btn icon" id="mClose" aria-label="Tutup">×</button></div>
+    <div id="mBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ---------- util ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const isoDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayISO = () => isoDate(new Date());
+const toDate = s => new Date(s + 'T00:00:00');
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return isoDate(d); };
+const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
+const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+const daysBetween = (a, b) => Math.round((b - a) / 86400000);
+const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+const rp = n => (n < 0 ? '− ' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
+const fmtDate = s => s ? toDate(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const fmtShort = s => s ? toDate(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '';
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const inR = (d, s, e) => (!s || d >= s) && (!e || d <= e);
+const val = id => ($(id).value || '').trim();
+const num = id => { const v = $(id).value; return v === '' ? NaN : Number(v); };
+
+/* ---------- state ---------- */
+const COLS = ['motors', 'repairs', 'sales', 'payments', 'expenses', 'owner'];
+const state = { motors: [], repairs: [], sales: [], payments: [], expenses: [], owner: [] };
+const loaded = {};
+let D = { rBy: {}, pBy: {}, sBy: {}, mBy: {}, sales: [] };
+let db = null, canWrite = true, dl = null;
+let tab = 'ringkasan', lastTab = '', motorFilter = 'tersedia';
+let modalRefresh = null, piutangRows = [];
+const P = { mode: 'month', day: todayISO(), month: todayISO().slice(0, 7), year: new Date().getFullYear(), from: '', to: '' };
+
+function derive() {
+  const rBy = {}, pBy = {}, sBy = {}, mBy = {};
+  state.motors.forEach(m => { mBy[m.id] = m; });
+  state.repairs.forEach(r => { (rBy[r.motorId] = rBy[r.motorId] || []).push(r); });
+  state.payments.forEach(p => { (pBy[p.saleId] = pBy[p.saleId] || []).push(p); });
+  const sales = state.sales.filter(s => mBy[s.motorId]);
+  sales.forEach(s => { sBy[s.motorId] = s; });
+  D = { rBy, pBy, sBy, mBy, sales };
+}
+const modal = m => Number(m.beli) + sum(D.rBy[m.id] || [], r => Number(r.nominal));
+const repairTotal = m => sum(D.rBy[m.id] || [], r => Number(r.nominal));
+const paidOf = s => sum(D.pBy[s.id] || [], p => Number(p.nominal));
+
+function getRange() {
+  if (P.mode === 'day') return { start: P.day, end: P.day };
+  if (P.mode === 'month') return { start: P.month + '-01', end: monthEnd(P.month) };
+  if (P.mode === 'year') return { start: P.year + '-01-01', end: P.year + '-12-31' };
+  if (P.mode === 'range') {
+    let a = P.from || null, b = P.to || null;
+    if (a && b && a > b) { const t = a; a = b; b = t; }
+    return { start: a, end: b };
+  }
+  return { start: null, end: null };
+}
+function periodLabel() {
+  const longDate = s => toDate(s).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (P.mode === 'day') return longDate(P.day);
+  if (P.mode === 'month') return toDate(P.month + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  if (P.mode === 'year') return 'Tahun ' + P.year;
+  if (P.mode === 'range') {
+    const { start, end } = getRange();
+    if (!start && !end) return 'Semua tanggal';
+    return (start ? fmtDate(start) : 'Awal') + ' sampai ' + (end ? fmtDate(end) : 'sekarang');
+  }
+  return 'Semua data';
+}
+
+function statsFor(s, e) {
+  const sold = D.sales.filter(x => inR(x.tgl, s, e));
+  const labaKotor = sum(sold, x => Number(x.harga) - modal(D.mBy[x.motorId]));
+  const omzet = sum(sold, x => Number(x.harga));
+  const ops = state.expenses.filter(x => inR(x.tgl, s, e));
+  const opsTotal = sum(ops, x => Number(x.nominal));
+  const ow = state.owner.filter(x => inR(x.tgl, s, e));
+  const priveTotal = sum(ow.filter(x => x.jenis === 'prive'), x => Number(x.nominal));
+  const setoranTotal = sum(ow.filter(x => x.jenis === 'setoran'), x => Number(x.nominal));
+  const bersih = labaKotor - opsTotal;
+  return { sold, labaKotor, omzet, ops, opsTotal, priveTotal, setoranTotal, bersih, ditahan: bersih - priveTotal };
+}
+
+function piutangList() {
+  const t = toDate(todayISO());
+  return D.sales.map(s => {
+    const paid = paidOf(s);
+    return { s, m: D.mBy[s.motorId], paid, sisa: Number(s.harga) - paid, late: s.tempo ? daysBetween(toDate(s.tempo), t) : 0 };
+  }).filter(x => x.sisa > 0).sort((a, b) => b.late - a.late);
+}
+
+/* ---------- toast, error, aman-simpan ---------- */
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+function setErr(id, msg) { const el = $(id); if (el) el.textContent = msg || ''; }
+function errText(e) {
+  if (e && e.code === 'quota_exceeded') return 'Penyimpanan penuh. Hapus data yang tidak dipakai.';
+  if (e && e.code === 'invalid_argument') return 'Kamu belum punya izin mengubah data. Minta akses sebagai kontributor atau editor.';
+  return 'Gagal menyimpan. Coba lagi sebentar lagi.';
+}
+async function guarded(btn, errId, fn) {
+  if (!db) { setErr(errId, 'Penyimpanan tidak tersedia di tampilan ini.'); return false; }
+  if (btn) btn.disabled = true;
+  setErr(errId, '');
+  try { await fn(); return true; }
+  catch (e) { setErr(errId, errText(e)); return false; }
+  finally { if (btn) btn.disabled = false; }
+}
+
+/* ---------- periode UI ---------- */
+function syncPeriodUI() {
+  $('pDay').value = P.day; $('pMonth').value = P.month; $('pYear').value = P.year;
+  $('pFrom').value = P.from; $('pTo').value = P.to;
+  $('pDay').hidden = P.mode !== 'day';
+  $('pMonth').hidden = P.mode !== 'month';
+  $('pYear').hidden = P.mode !== 'year';
+  $('pRange').hidden = P.mode !== 'range';
+  const step = P.mode === 'day' || P.mode === 'month' || P.mode === 'year';
+  $('pPrev').hidden = !step; $('pNext').hidden = !step; $('pNow').hidden = P.mode === 'all' || P.mode === 'range';
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === P.mode)));
+  $('plabel').innerHTML = 'Menampilkan <strong>' + esc(periodLabel()) + '</strong>';
+}
+function shiftPeriod(n) {
+  if (P.mode === 'day') P.day = addDays(P.day, n);
+  else if (P.mode === 'month') P.month = addMonths(P.month, n);
+  else if (P.mode === 'year') P.year += n;
+  syncPeriodUI(); render();
+}
+
+/* ---------- komponen tampilan ---------- */
+function flowRows(rows) {
+  return rows.map(r => '<div class="row ' + r[2] + '"><span class="' + (r[2] === 'minus' || r[2] === 'plus' ? r[2] : '') + '">' + r[0] + '</span><span class="' + (r[2] === 'minus' || r[2] === 'plus' ? r[2] : '') + '">' + r[1] + '</span></div>').join('');
+}
+function barRows(list, totalForPct) {
+  const mx = list.length ? Math.max(...list.map(x => x.v)) || 1 : 1;
+  return list.map(x => '<div class="bar-row"><div class="meta"><span>' + esc(x.label) + '</span><span class="num">' + x.right + '</span></div><div class="bar-track"><div class="bar-fill" style="width:' + (x.v / mx * 100) + '%"></div></div></div>').join('');
+}
+function delBtn(kind, id) {
+  return '<button type="button" class="btn danger" data-write data-act="del" data-kind="' + kind + '" data-id="' + esc(id) + '">Hapus</button>';
+}
+function agingHTML(list, tilesId, stackId) {
+  const total = sum(list, x => x.sisa);
+  const buckets = [
+    { t: 'Belum jatuh tempo', color: 'var(--c1)', f: x => x.late <= 0 },
+    { t: 'Terlambat 1 sampai 30 hari', color: 'var(--c2)', f: x => x.late > 0 && x.late <= 30 },
+    { t: 'Terlambat 31 sampai 60 hari', color: 'var(--orange)', f: x => x.late > 30 && x.late <= 60 },
+    { t: 'Terlambat lebih dari 60 hari', color: 'var(--bad)', f: x => x.late > 60 }
+  ].map(b => { const items = list.filter(b.f); return { ...b, n: items.length, v: sum(items, x => x.sisa) }; });
+  $(tilesId).innerHTML = buckets.map(b => '<div class="age"><div class="t"><span class="dot" style="background:' + b.color + '"></span>' + b.t + '</div><div class="v num">' + rp(b.v) + '</div><div class="c">' + b.n + ' pembeli</div></div>').join('');
+  $(stackId).innerHTML = total ? buckets.filter(b => b.v > 0).map(b => '<span style="width:' + (b.v / total * 100) + '%;background:' + b.color + '"></span>').join('') : '';
+}
+function statusPill(late) {
+  if (late > 30) return '<span class="pill bad">Terlambat ' + late + ' hari</span>';
+  if (late > 0) return '<span class="pill warn">Terlambat ' + late + ' hari</span>';
+  if (late === 0) return '<span class="pill warn">Jatuh tempo hari ini</span>';
+  if (late >= -7) return '<span class="pill warn">' + (-late) + ' hari lagi</span>';
+  return '<span class="pill neutral">' + (-late) + ' hari lagi</span>';
+}
+
+/* ---------- tab: ringkasan ---------- */
+function chartYear() {
+  if (P.mode === 'year') return P.year;
+  if (P.mode === 'month') return Number(P.month.slice(0, 4));
+  if (P.mode === 'day') return Number(P.day.slice(0, 4));
+  if (P.mode === 'range') { const r = getRange(); const d = r.end || r.start; if (d) return Number(d.slice(0, 4)); }
+  return new Date().getFullYear();
+}
+function niceStep(span) {
+  const steps = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].map(x => x * 1e6);
+  for (const s of steps) if (span / s <= 5) return s;
+  return 1e10;
+}
+function renderChart() {
+  const Y = chartYear();
+  const { start, end } = getRange();
+  const months = Array.from({ length: 12 }, (_, i) => { const ym = Y + '-' + pad(i + 1); return { ym, i, st: statsFor(ym + '-01', monthEnd(ym)) }; });
+  const hi = ym => (!start || monthEnd(ym) >= start) && (!end || ym + '-01' <= end);
+  $('chartNote').textContent = 'Tahun ' + Y + ', dalam juta rupiah';
+  const W = 720, H = 260, L = 44, R = 8, T = 14, B = 30, pw = W - L - R, ph = H - T - B;
+  const vals = months.flatMap(m => [m.st.labaKotor, m.st.opsTotal, m.st.bersih]);
+  const maxV = Math.max(0, ...vals), minV = Math.min(0, ...vals);
+  const step = niceStep((maxV - minV) || 1e6);
+  const top = Math.ceil(maxV / step) * step || step;
+  const bottom = Math.floor(minV / step) * step;
+  const y = v => T + ph * (top - v) / (top - bottom);
+  let g = '';
+  for (let v = bottom; v <= top + 1; v += step) {
+    g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '</text>';
+  }
+  const gw = pw / 12, bw = Math.min(14, (gw - 8) / 3), gap = 2;
+  months.forEach(m => {
+    const cx = L + gw * m.i + gw / 2;
+    const dim = hi(m.ym) ? '' : 'dim';
+    const series = [['b1', m.st.labaKotor, 'Laba kotor'], ['b2', m.st.opsTotal, 'Biaya operasional'], ['b3', m.st.bersih, 'Laba bersih']];
+    let bars = '';
+    series.forEach(([cls, v, name], j) => {
+      const x = cx - (bw * 3 + gap * 2) / 2 + j * (bw + gap);
+      const y0 = y(0), y1 = y(v);
+      const h = Math.max(Math.abs(y0 - y1), v !== 0 ? 1 : 0);
+      bars += '<rect class="' + cls + '" x="' + x + '" y="' + Math.min(y0, y1) + '" width="' + bw + '" height="' + h + '" rx="2"><title>' + name + ' ' + MONTH_SHORT[m.i] + ' ' + Y + ': ' + rp(v) + '</title></rect>';
+    });
+    g += '<g class="' + dim + '">' + bars + '</g><text class="' + (dim ? '' : 'month') + '" x="' + cx + '" y="' + (H - 10) + '" text-anchor="middle">' + MONTH_SHORT[m.i] + '</text>';
+  });
+  g += '<line class="zero" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>';
+  $('chart').innerHTML = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Laba kotor, biaya operasional, dan laba bersih per bulan tahun ' + Y + '">' + g + '</svg>';
+}
+
+function renderRingkasan() {
+  const { start, end } = getRange();
+  const s = statsFor(start, end);
+  const pl = piutangList();
+  const stock = state.motors.filter(m => !D.sBy[m.id]);
+  const piutang = sum(pl, x => x.sisa);
+  const lateCount = pl.filter(x => x.late > 0).length;
+  const margin = s.omzet ? (s.labaKotor / s.omzet * 100) : 0;
+
+  $('emptyBox').hidden = !(Object.keys(loaded).length === COLS.length && state.motors.length === 0);
+
+  const k = [
+    { cls: 'main', label: 'Laba bersih', val: rp(s.bersih), hint: 'Laba kotor dikurangi biaya operasional' },
+    { label: 'Laba kotor', val: rp(s.labaKotor), hint: s.sold.length + ' motor terjual, margin ' + margin.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '% dari omzet' },
+    { label: 'Omzet penjualan', val: rp(s.omzet), hint: 'Total harga jual motor' },
+    { label: 'Nilai stok', val: rp(sum(stock, modal)), hint: stock.length + ' motor tersedia, dari modal' },
+    { label: 'Piutang belum diterima', val: rp(piutang), hint: pl.length + ' pembeli, ' + lateCount + ' terlambat' }
+  ];
+  $('kpis').innerHTML = k.map(x => '<div class="kpi ' + (x.cls || '') + '"><div class="label">' + x.label + '</div><div class="val num">' + x.val + '</div><div class="hint">' + x.hint + '</div></div>').join('');
+
+  renderChart();
+  $('flow').innerHTML = flowRows([
+    ['Laba kotor', rp(s.labaKotor), ''],
+    ['Biaya operasional', '− ' + rp(s.opsTotal), 'minus'],
+    ['Laba bersih', rp(s.bersih), 'total'],
+    ['Prive (diambil pemilik)', '− ' + rp(s.priveTotal), 'minus'],
+    ['Laba ditahan di usaha', rp(s.ditahan), 'total']
+  ]);
+
+  $('piutangTotal').textContent = 'Total ' + rp(piutang);
+  agingHTML(pl, 'aging', 'stackbar');
+
+  const terima = sum(state.payments, p => inR(p.tgl, start, end) ? Number(p.nominal) : 0);
+  const beli = sum(state.motors, m => inR(m.tglBeli, start, end) ? Number(m.beli) : 0);
+  const perb = sum(state.repairs, r => inR(r.tgl, start, end) ? Number(r.nominal) : 0);
+  const net = terima + s.setoranTotal - beli - perb - s.opsTotal - s.priveTotal;
+  $('cashNote').textContent = net >= 0 ? 'Kas bertambah' : 'Kas berkurang';
+  $('cash').innerHTML = flowRows([
+    ['Uang diterima dari pembeli', '+ ' + rp(terima), 'plus'],
+    ['Setoran modal', '+ ' + rp(s.setoranTotal), 'plus'],
+    ['Beli motor', '− ' + rp(beli), 'minus'],
+    ['Biaya perbaikan', '− ' + rp(perb), 'minus'],
+    ['Biaya operasional', '− ' + rp(s.opsTotal), 'minus'],
+    ['Prive', '− ' + rp(s.priveTotal), 'minus'],
+    ['Arus kas bersih', rp(net), 'total']
+  ]);
+
+  const byKat = {};
+  s.ops.forEach(c => { byKat[c.kat] = (byKat[c.kat] || 0) + Number(c.nominal); });
+  const list = Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k2, v]) => ({ label: k2, v, right: rp(v) + ' · ' + (v / s.opsTotal * 100).toFixed(0) + '%' }));
+  $('opsTotal').textContent = 'Total ' + rp(s.opsTotal);
+  $('ops').innerHTML = list.length ? barRows(list) : '<div class="empty">Belum ada biaya di periode ini.</div>';
+
+  $('ownerSum').innerHTML = flowRows([
+    ['Setoran modal', '+ ' + rp(s.setoranTotal), 'plus'],
+    ['Prive', '− ' + rp(s.priveTotal), 'minus'],
+    ['Selisih', rp(s.setoranTotal - s.priveTotal), 'total']
+  ]);
+
+  const t = toDate(todayISO());
+  const aged = stock.map(m => ({ m, umur: daysBetween(toDate(m.tglBeli), t) }));
+  const groups = [['Sampai 30 hari', x => x.umur <= 30], ['31 sampai 60 hari', x => x.umur > 30 && x.umur <= 60], ['Lebih dari 60 hari', x => x.umur > 60]]
+    .map(([label, f]) => { const it = aged.filter(f); return { label, v: sum(it, x => modal(x.m)), right: it.length + ' motor · ' + rp(sum(it, x => modal(x.m))) }; });
+  $('ageStockNote').textContent = stock.length + ' motor';
+  $('ageStock').innerHTML = stock.length ? barRows(groups) : '<div class="empty">Belum ada motor di stok.</div>';
+}
+
+/* ---------- tab: stok motor ---------- */
+function renderMotor() {
+  document.querySelectorAll('#motorFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mf === motorFilter)));
+  const t = toDate(todayISO());
+  let list = state.motors.map(m => ({ m, s: D.sBy[m.id] }));
+  if (motorFilter === 'tersedia') list = list.filter(x => !x.s);
+  else if (motorFilter === 'terjual') list = list.filter(x => x.s);
+  list.sort((a, b) => motorFilter === 'terjual' ? (b.s.tgl || '').localeCompare(a.s.tgl || '') : (a.m.tglBeli || '').localeCompare(b.m.tglBeli || ''));
+  const avail = state.motors.filter(m => !D.sBy[m.id]);
+  $('motorNote').textContent = avail.length + ' tersedia · nilai stok ' + rp(sum(avail, modal));
+  const rows = list.map(({ m, s }) => {
+    const nrep = (D.rBy[m.id] || []).length;
+    let status;
+    if (s) status = '<span class="pill good">Terjual</span><div class="sub">' + fmtDate(s.tgl) + '</div>';
+    else {
+      const umur = daysBetween(toDate(m.tglBeli), t);
+      status = '<span class="pill ' + (umur > 60 ? 'bad' : umur > 30 ? 'warn' : 'good') + '">' + umur + ' hari</span>' + (nrep ? '' : '<div class="sub">Belum diperiksa</div>');
+    }
+    const act = (s ? '' : '<button type="button" class="btn primary" data-write data-act="jual" data-id="' + esc(m.id) + '">Jual</button>')
+      + '<button type="button" class="btn" data-write data-act="perbaikan" data-id="' + esc(m.id) + '">Perbaikan</button>'
+      + (s ? '' : delBtn('motor', m.id));
+    return '<tr><td>' + esc(m.nama) + '<div class="sub">' + esc(m.nopol) + (m.noRangka ? ' · Rangka ' + esc(m.noRangka) : '') + (m.pemasok ? ' · dari ' + esc(m.pemasok) : '') + '</div></td>'
+      + '<td>' + fmtDate(m.tglBeli) + '</td><td class="r num">' + rp(Number(m.beli)) + '</td>'
+      + '<td class="r num">' + rp(repairTotal(m)) + '<div class="sub">' + nrep + ' catatan</div></td>'
+      + '<td class="r num"><strong>' + rp(modal(m)) + '</strong></td><td>' + status + '</td><td><div class="actions">' + act + '</div></td></tr>';
+  }).join('');
+  $('motorTable').innerHTML = '<thead><tr><th>Motor</th><th>Tgl beli</th><th class="r">Harga beli</th><th class="r">Perbaikan</th><th class="r">Modal</th><th>Umur / status</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="7" class="empty">' + (state.motors.length ? 'Tidak ada motor di filter ini.' : 'Belum ada motor. Catat pembelian pertama lewat formulir di atas.') + '</td></tr>') + '</tbody>';
+}
+
+/* ---------- tab: penjualan dan piutang ---------- */
+function renderPenjualan() {
+  const pl = piutangList();
+  piutangRows = pl;
+  $('piutangTotal2').textContent = 'Total ' + rp(sum(pl, x => x.sisa));
+  agingHTML(pl, 'aging2', 'stackbar2');
+  const rows = pl.map((x, i) => {
+    const pct = x.paid / Number(x.s.harga) * 100;
+    const hist = (D.pBy[x.s.id] || []).slice().sort((a, b) => a.tgl.localeCompare(b.tgl)).map(b => '<li class="num">' + fmtShort(b.tgl) + ' · ' + rp(Number(b.nominal)) + ' <span>(' + esc(b.ket || '') + ')</span></li>').join('');
+    return '<tr><td>' + esc(x.s.pembeli) + '<div class="sub">' + esc(x.m.nama) + ' · ' + esc(x.m.nopol) + '</div></td>'
+      + '<td class="num">' + rp(x.paid) + ' <span class="sub">dari ' + rp(Number(x.s.harga)) + '</span><div class="progress" role="img" aria-label="Terbayar ' + pct.toFixed(0) + ' persen"><span style="width:' + pct + '%"></span></div></td>'
+      + '<td class="r num"><strong>' + rp(x.sisa) + '</strong></td>'
+      + '<td>' + statusPill(x.late) + '<div class="sub">' + fmtDate(x.s.tempo) + '</div></td>'
+      + '<td><ul class="hist">' + hist + '</ul></td>'
+      + '<td><div class="actions"><button type="button" class="btn primary" data-write data-act="bayar" data-id="' + esc(x.s.id) + '">Terima bayar</button><button type="button" class="btn" data-act="salin" data-id="' + i + '">Salin pengingat</button></div></td></tr>';
+  }).join('');
+  $('piutang').innerHTML = '<thead><tr><th>Pembeli</th><th>Sudah dibayar</th><th class="r">Sisa</th><th>Jatuh tempo</th><th>Riwayat bayar</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="6" class="empty">Tidak ada piutang.</td></tr>') + '</tbody>';
+
+  const { start, end } = getRange();
+  const sold = D.sales.filter(x => inR(x.tgl, start, end)).sort((a, b) => b.tgl.localeCompare(a.tgl));
+  $('soldNote').textContent = sold.length + ' motor terjual';
+  const srows = sold.map(s => {
+    const m = D.mBy[s.motorId], md = modal(m), laba = Number(s.harga) - md, pct = md ? laba / md * 100 : 0;
+    const lunas = Number(s.harga) - paidOf(s) <= 0;
+    return '<tr><td>' + esc(m.nama) + '<div class="sub">' + esc(m.nopol) + ' · ' + esc(s.pembeli) + '</div></td><td>' + fmtDate(s.tgl) + '</td>'
+      + '<td class="r num">' + rp(Number(m.beli)) + '<div class="sub">+ ' + rp(repairTotal(m)) + ' perbaikan</div></td>'
+      + '<td class="r num">' + rp(md) + '</td><td class="r num">' + rp(Number(s.harga)) + '</td>'
+      + '<td class="r num"><strong>' + rp(laba) + '</strong><div class="sub">' + pct.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '% dari modal</div></td>'
+      + '<td>' + (lunas ? '<span class="pill good">Lunas</span>' : '<span class="pill warn">Cicilan</span>') + '</td>'
+      + '<td>' + delBtn('sale', s.id).replace('>Hapus<', '>Batalkan<') + '</td></tr>';
+  }).join('');
+  $('sold').innerHTML = '<thead><tr><th>Motor</th><th>Tgl jual</th><th class="r">Harga beli</th><th class="r">Modal</th><th class="r">Harga jual</th><th class="r">Laba</th><th>Bayar</th><th></th></tr></thead><tbody>'
+    + (srows || '<tr><td colspan="8" class="empty">Belum ada penjualan di periode ini.</td></tr>') + '</tbody>';
+}
+
+/* ---------- tab: biaya dan prive ---------- */
+function renderBiaya() {
+  const { start, end } = getRange();
+  const ex = state.expenses.filter(x => inR(x.tgl, start, end)).sort((a, b) => b.tgl.localeCompare(a.tgl));
+  $('biayaNote').textContent = 'Total ' + rp(sum(ex, x => Number(x.nominal)));
+  $('biayaTable').innerHTML = '<thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="r">Nominal</th><th></th></tr></thead><tbody>'
+    + (ex.map(x => '<tr><td>' + fmtDate(x.tgl) + '</td><td>' + esc(x.kat) + '</td><td>' + esc(x.ket || '') + '</td><td class="r num">' + rp(Number(x.nominal)) + '</td><td>' + delBtn('expense', x.id) + '</td></tr>').join('')
+      || '<tr><td colspan="5" class="empty">Belum ada biaya di periode ini.</td></tr>') + '</tbody>';
+  const ow = state.owner.filter(x => inR(x.tgl, start, end)).sort((a, b) => b.tgl.localeCompare(a.tgl));
+  const pv = sum(ow.filter(x => x.jenis === 'prive'), x => Number(x.nominal)), st = sum(ow.filter(x => x.jenis === 'setoran'), x => Number(x.nominal));
+  $('ownerNote').textContent = 'Prive ' + rp(pv) + ' · Setoran ' + rp(st);
+  $('ownerTable').innerHTML = '<thead><tr><th>Tanggal</th><th>Keterangan</th><th>Jenis</th><th class="r">Nominal</th><th></th></tr></thead><tbody>'
+    + (ow.map(x => '<tr><td>' + fmtDate(x.tgl) + '</td><td>' + esc(x.ket || '') + '</td><td>' + (x.jenis === 'prive' ? '<span class="pill warn">Prive</span>' : '<span class="pill good">Setoran modal</span>') + '</td><td class="r num">' + (x.jenis === 'prive' ? '− ' : '+ ') + rp(Number(x.nominal)) + '</td><td>' + delBtn('owner', x.id) + '</td></tr>').join('')
+      || '<tr><td colspan="5" class="empty">Belum ada catatan di periode ini.</td></tr>') + '</tbody>';
+}
+
+/* ---------- render utama ---------- */
+function resetDates() { document.querySelectorAll('input[data-today]').forEach(i => { i.value = todayISO(); }); }
+function render() {
+  const sampleCount = COLS.reduce((a, c) => a + state[c].filter(x => x.contoh).length, 0);
+  $('sampleChip').hidden = !sampleCount;
+  $('btnClearSample').hidden = !sampleCount;
+  $('btnCsv').hidden = !dl || tab !== 'ringkasan';
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  ['ringkasan', 'motor', 'penjualan', 'biaya'].forEach(t => { $('tab-' + t).hidden = t !== tab; });
+  $('periodbar').hidden = tab === 'motor';
+  if (tab !== lastTab) { resetDates(); lastTab = tab; }
+  if (tab === 'ringkasan') renderRingkasan();
+  else if (tab === 'motor') renderMotor();
+  else if (tab === 'penjualan') renderPenjualan();
+  else renderBiaya();
+  if (modalRefresh && !$('overlay').hidden) modalRefresh();
+}
+let raf = 0;
+function schedule() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; derive(); render(); }); }
+function readHash() { const h = location.hash.slice(1); tab = ['ringkasan', 'motor', 'penjualan', 'biaya'].includes(h) ? h : 'ringkasan'; }
+
+/* ---------- jendela isian ---------- */
+function openModal(title, html, onReady, refresh) {
+  $('mTitle').textContent = title; $('mBody').innerHTML = html; $('overlay').hidden = false;
+  modalRefresh = refresh || null;
+  if (onReady) onReady();
+  const f = $('mBody').querySelector('input:not([type=hidden]), select'); if (f) f.focus();
+}
+function closeModal() { $('overlay').hidden = true; $('mBody').innerHTML = ''; modalRefresh = null; }
+
+function openSale(motorId) {
+  const avail = state.motors.filter(m => !D.sBy[m.id]);
+  if (!avail.length) { toast('Belum ada motor tersedia. Catat pembelian motor dulu.'); return; }
+  const opts = avail.map(m => '<option value="' + esc(m.id) + '"' + (m.id === motorId ? ' selected' : '') + '>' + esc(m.nama) + ' · ' + esc(m.nopol) + ' · modal ' + rp(modal(m)) + '</option>').join('');
+  openModal('Catat penjualan', '<form id="fSale" novalidate><div class="fields">'
+    + '<div class="field span2"><label for="sMotor">Motor</label><select id="sMotor">' + opts + '</select></div>'
+    + '<div class="field"><label for="sTgl">Tanggal jual</label><input id="sTgl" type="date" value="' + todayISO() + '"></div>'
+    + '<div class="field"><label for="sPembeli">Nama pembeli</label><input id="sPembeli" type="text" autocomplete="off"></div>'
+    + '<div class="field"><label for="sHarga">Harga jual</label><input id="sHarga" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="sHarga-p"></span></div>'
+    + '<div class="field"><label for="sDp">Dibayar sekarang (DP atau lunas)</label><input id="sDp" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="sDp-p"></span></div>'
+    + '<div class="field" id="sTempoBox"><label for="sTempo">Jatuh tempo pelunasan</label><input id="sTempo" type="date"></div>'
+    + '</div><p class="minfo" id="sInfo" style="margin:12px 0 0"></p>'
+    + '<div class="formfoot"><button type="submit" class="btn primary">Simpan penjualan</button><button type="button" class="btn" id="sLunas">Bayar lunas</button><p class="err" id="fSale-err" role="alert"></p></div></form>', () => {
+    const upd = () => {
+      const m = D.mBy[$('sMotor').value]; const h = num('sHarga'), dp = num('sDp') || 0;
+      $('sTempoBox').hidden = !(h > 0 && dp < h);
+      $('sInfo').textContent = m && h > 0 ? 'Laba kotor ' + rp(h - modal(m)) + ' (modal ' + rp(modal(m)) + '). Sisa tagihan ' + rp(Math.max(h - dp, 0)) + '.' : (m ? 'Modal motor ' + rp(modal(m)) + '.' : '');
+    };
+    ['sMotor', 'sHarga', 'sDp'].forEach(i => $(i).addEventListener('input', upd));
+    $('sMotor').addEventListener('change', upd);
+    $('sLunas').addEventListener('click', () => { if (num('sHarga') > 0) { $('sDp').value = $('sHarga').value; $('sDp').dispatchEvent(new Event('input', { bubbles: true })); } });
+    $('fSale').addEventListener('submit', async e => {
+      e.preventDefault();
+      const motorId = $('sMotor').value, tgl = val('sTgl'), pembeli = val('sPembeli'), harga = num('sHarga'), dp = num('sDp') || 0, tempo = val('sTempo');
+      if (D.sBy[motorId]) return setErr('fSale-err', 'Motor ini sudah tercatat terjual.');
+      if (!tgl) return setErr('fSale-err', 'Isi tanggal jual.');
+      if (!pembeli) return setErr('fSale-err', 'Isi nama pembeli.');
+      if (!(harga > 0)) return setErr('fSale-err', 'Isi harga jual.');
+      if (dp < 0 || dp > harga) return setErr('fSale-err', 'Jumlah dibayar harus antara 0 dan harga jual.');
+      if (dp < harga && !tempo) return setErr('fSale-err', 'Isi tanggal jatuh tempo karena belum lunas.');
+      const ok = await guarded(e.submitter, 'fSale-err', async () => {
+        const ref = db.collection('sales').doc();
+        await ref.set({ motorId, tgl, harga, pembeli, tempo: dp < harga ? tempo : '' });
+        if (dp > 0) await db.collection('payments').add({ saleId: ref.id, tgl, nominal: dp, ket: dp >= harga ? 'Lunas' : 'DP' });
+      });
+      if (ok) { closeModal(); toast('Penjualan tersimpan.'); }
+    });
+    upd();
+  });
+  if (motorId) $('sMotor').value = motorId;
+}
+
+function openRepair(motorId) {
+  const m = D.mBy[motorId]; if (!m) return;
+  openModal('Biaya perbaikan', '<p class="minfo">' + esc(m.nama) + ' · ' + esc(m.nopol) + '</p><ul class="mlist" id="rList"></ul>'
+    + '<form id="fRep" novalidate><div class="fields">'
+    + '<div class="field"><label for="rTgl">Tanggal</label><input id="rTgl" type="date" value="' + todayISO() + '"></div>'
+    + '<div class="field"><label for="rNom">Nominal</label><input id="rNom" class="money" type="number" inputmode="numeric" min="0" step="1" placeholder="0"><span class="hintx" id="rNom-p"></span></div>'
+    + '<div class="field span2"><label for="rKet">Keterangan</label><input id="rKet" type="text" placeholder="Servis, ganti ban, cat ulang" autocomplete="off"></div>'
+    + '</div><div class="formfoot"><button type="submit" class="btn primary">Tambah biaya</button><p class="err" id="fRep-err" role="alert"></p></div></form>', () => {
+    $('fRep').addEventListener('submit', async e => {
+      e.preventDefault();
+      const tgl = val('rTgl'), ket = val('rKet'), nominal = num('rNom');
+      if (!tgl) return setErr('fRep-err', 'Isi tanggal.');
+      if (!ket) return setErr('fRep-err', 'Isi keterangan perbaikan.');
+      if (!(nominal > 0)) return setErr('fRep-err', 'Isi nominal.');
+      const ok = await guarded(e.submitter, 'fRep-err', () => db.collection('repairs').add({ motorId, tgl, ket, nominal }));
+      if (ok) { $('rKet').value = ''; $('rNom').value = ''; $('rNom-p').textContent = ''; $('rTgl').value = todayISO(); $('rKet').focus(); }
+    });
+  }, () => {
+    const list = (D.rBy[motorId] || []).slice().sort((a, b) => a.tgl.localeCompare(b.tgl));
+    const mm = D.mBy[motorId];
+    $('rList').innerHTML = list.length
+      ? list.map(r => '<li><span>' + fmtShort(r.tgl) + ' · ' + esc(r.ket) + '<br><span class="sub num">' + rp(Number(r.nominal)) + '</span></span>' + delBtn('repair', r.id) + '</li>').join('') + '<li><strong>Total perbaikan</strong><strong class="num">' + rp(mm ? repairTotal(mm) : 0) + '</strong></li>'
+      : '<li class="empty">Belum ada biaya perbaikan.</li>';
+  });
+  modalRefresh();
+}
+
+function openPay(saleId) {
+  const s = state.sales.find(x => x.id === saleId); if (!s) return;
+  const m = D.mBy[s.motorId]; if (!m) return;
+  const sisa = Number(s.harga) - paidOf(s);
+  openModal('Terima pembayaran', '<p class="minfo">' + esc(s.pembeli) + ' · ' + esc(m.nama) + '<br>Harga jual ' + rp(Number(s.harga)) + ' · sisa <strong>' + rp(sisa) + '</strong></p>'
+    + '<form id="fPay" novalidate><div class="fields">'
+    + '<div class="field"><label for="pyTgl">Tanggal bayar</label><input id="pyTgl" type="date" value="' + todayISO() + '"></div>'
+    + '<div class="field"><label for="pyNom">Nominal</label><input id="pyNom" class="money" type="number" inputmode="numeric" min="0" step="1" value="' + sisa + '"><span class="hintx" id="pyNom-p">' + rp(sisa) + '</span></div>'
+    + '<div class="field span2"><label for="pyKet">Catatan</label><input id="pyKet" type="text" value="Cicilan" autocomplete="off"></div>'
+    + '</div><div class="formfoot"><button type="submit" class="btn primary">Simpan pembayaran</button><p class="err" id="fPay-err" role="alert"></p></div></form>', () => {
+    $('fPay').addEventListener('submit', async e => {
+      e.preventDefault();
+      const cur = Number(s.harga) - paidOf(state.sales.find(x => x.id === saleId) || s);
+      const tgl = val('pyTgl'), nominal = num('pyNom'), ket = val('pyKet') || 'Cicilan';
+      if (!tgl) return setErr('fPay-err', 'Isi tanggal bayar.');
+      if (!(nominal > 0)) return setErr('fPay-err', 'Isi nominal pembayaran.');
+      if (nominal > cur) return setErr('fPay-err', 'Nominal melebihi sisa tagihan (' + rp(cur) + ').');
+      const ok = await guarded(e.submitter, 'fPay-err', () => db.collection('payments').add({ saleId, tgl, nominal, ket: nominal >= cur ? 'Pelunasan' : ket }));
+      if (ok) { closeModal(); toast(nominal >= cur ? 'Pembayaran tersimpan. Piutang lunas.' : 'Pembayaran tersimpan.'); }
+    });
+  });
+}
+
+/* ---------- formulir tetap ---------- */
+function bindForms() {
+  $('fMotor').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nama = val('mNama'), nopol = val('mNopol').toUpperCase(), noRangka = val('mRangka'), tglBeli = val('mTgl'), beli = num('mBeli'), pemasok = val('mPemasok');
+    if (!nama) return setErr('fMotor-err', 'Isi merek, tipe, dan tahun motor.');
+    if (!nopol) return setErr('fMotor-err', 'Isi nomor polisi.');
+    if (state.motors.some(m => (m.nopol || '').replace(/\s/g, '') === nopol.replace(/\s/g, ''))) return setErr('fMotor-err', 'Nomor polisi ini sudah ada di daftar.');
+    if (!tglBeli) return setErr('fMotor-err', 'Isi tanggal beli.');
+    if (!(beli > 0)) return setErr('fMotor-err', 'Isi harga beli.');
+    const ok = await guarded(e.submitter, 'fMotor-err', () => db.collection('motors').add({ nama, nopol, noRangka, tglBeli, beli, pemasok }));
+    if (ok) { ['mNama', 'mNopol', 'mRangka', 'mBeli', 'mPemasok'].forEach(i => { $(i).value = ''; }); $('mBeli-p').textContent = ''; $('mTgl').value = todayISO(); toast('Motor tersimpan.'); $('mNama').focus(); }
+  });
+  $('fBiaya').addEventListener('submit', async e => {
+    e.preventDefault();
+    const tgl = val('bTgl'), kat = $('bKat').value, ket = val('bKet'), nominal = num('bNom');
+    if (!tgl) return setErr('fBiaya-err', 'Isi tanggal.');
+    if (!(nominal > 0)) return setErr('fBiaya-err', 'Isi nominal biaya.');
+    const ok = await guarded(e.submitter, 'fBiaya-err', () => db.collection('expenses').add({ tgl, kat, ket, nominal }));
+    if (ok) { $('bKet').value = ''; $('bNom').value = ''; $('bNom-p').textContent = ''; $('bTgl').value = todayISO(); toast('Biaya tersimpan.'); }
+  });
+  $('fOwner').addEventListener('submit', async e => {
+    e.preventDefault();
+    const tgl = val('oTgl'), jenis = $('oJenis').value, ket = val('oKet'), nominal = num('oNom');
+    if (!tgl) return setErr('fOwner-err', 'Isi tanggal.');
+    if (!(nominal > 0)) return setErr('fOwner-err', 'Isi nominal.');
+    const ok = await guarded(e.submitter, 'fOwner-err', () => db.collection('owner').add({ tgl, jenis, ket, nominal }));
+    if (ok) { $('oKet').value = ''; $('oNom').value = ''; $('oNom-p').textContent = ''; $('oTgl').value = todayISO(); toast(jenis === 'prive' ? 'Prive tersimpan.' : 'Setoran modal tersimpan.'); }
+  });
+}
+
+/* ---------- hapus, contoh, unduh ---------- */
+const COLL_OF = { motor: 'motors', sale: 'sales', repair: 'repairs', expense: 'expenses', owner: 'owner' };
+async function doDelete(kind, id) {
+  if (!db) return;
+  try {
+    if (kind === 'motor') {
+      if (D.sBy[id]) { toast('Batalkan penjualan motor ini dulu.'); return; }
+      for (const r of (D.rBy[id] || [])) await db.collection('repairs').doc(r.id).delete();
+      await db.collection('motors').doc(id).delete();
+    } else if (kind === 'sale') {
+      for (const p of (D.pBy[id] || [])) await db.collection('payments').doc(p.id).delete();
+      await db.collection('sales').doc(id).delete();
+      toast('Penjualan dibatalkan. Motor kembali ke stok.');
+    } else {
+      await db.collection(COLL_OF[kind]).doc(id).delete();
+    }
+  } catch (e) { toast(errText(e)); }
+}
+
+const SAMPLE = {
+  motors: [
+    ['m01', 'Honda Beat 2020', 'K 2314 AD', '2026-09-12', 11500000, 'Perorangan'], ['m02', 'Yamaha NMAX 2019', 'K 5521 BC', '2026-09-20', 19000000, 'Lelang'],
+    ['m03', 'Honda Vario 125 2018', 'K 3398 AF', '2026-09-25', 10800000, 'Perorangan'], ['m04', 'Honda Scoopy 2021', 'K 6712 AG', '2026-10-08', 15500000, 'Showroom lain'],
+    ['m05', 'Suzuki Satria FU 2017', 'K 8890 AH', '2026-10-14', 9500000, 'Perorangan'], ['m06', 'Yamaha Aerox 155 2020', 'K 1187 AJ', '2026-10-20', 20500000, 'Lelang'],
+    ['m07', 'Honda PCX 150 2019', 'K 7743 AK', '2026-10-28', 21000000, 'Showroom lain'], ['m08', 'Honda Revo 2016', 'K 9021 AL', '2026-11-05', 5500000, 'Perorangan'],
+    ['m09', 'Yamaha Mio M3 2018', 'K 2255 AM', '2026-11-10', 7800000, 'Perorangan'], ['m10', 'Suzuki Nex II 2020', 'K 7012 AT', '2026-09-30', 8600000, 'Perorangan'],
+    ['m11', 'Honda Vario 150 2021', 'K 4410 AN', '2026-11-12', 16800000, 'Showroom lain'], ['m12', 'Kawasaki Ninja 250 2016', 'K 3301 AP', '2026-11-20', 28000000, 'Lelang'],
+    ['m13', 'Honda CRF150L 2019', 'K 6650 AQ', '2026-11-28', 22000000, 'Perorangan'], ['m14', 'Yamaha Fino 2019', 'K 1920 AR', '2026-12-02', 9200000, 'Perorangan'],
+    ['m15', 'Honda Beat Street 2021', 'K 5588 AS', '2026-12-10', 13800000, 'Showroom lain']
+  ],
+  repairs: [
+    ['r01', 'm01', '2026-09-15', 'Servis besar', 350000], ['r02', 'm01', '2026-09-16', 'Ganti ban', 400000], ['r03', 'm02', '2026-09-23', 'Cat ulang bodi', 900000], ['r04', 'm02', '2026-09-25', 'Servis', 450000],
+    ['r05', 'm03', '2026-09-27', 'Ganti aki', 300000], ['r06', 'm03', '2026-09-28', 'Servis', 250000], ['r07', 'm04', '2026-10-12', 'Servis dan poles', 600000],
+    ['r08', 'm05', '2026-10-17', 'Ganti kopling', 700000], ['r09', 'm05', '2026-10-18', 'Servis', 300000], ['r10', 'm06', '2026-10-23', 'Servis', 500000], ['r11', 'm06', '2026-10-26', 'Ganti spakbor', 650000],
+    ['r12', 'm07', '2026-11-01', 'Servis dan ganti ban', 850000], ['r13', 'm08', '2026-11-07', 'Servis', 400000], ['r14', 'm09', '2026-11-12', 'Servis', 350000],
+    ['r15', 'm10', '2026-10-03', 'Servis', 250000], ['r16', 'm11', '2026-11-15', 'Servis dan poles', 450000], ['r17', 'm12', '2026-11-23', 'Servis besar', 800000], ['r18', 'm12', '2026-11-25', 'Ganti rantai', 400000], ['r19', 'm14', '2026-12-05', 'Servis', 300000]
+  ],
+  sales: [
+    ['s01', 'm01', '2026-10-05', 14500000, 'Budi S.', '2026-11-15'], ['s02', 'm02', '2026-10-18', 23500000, 'Rina W.', ''], ['s03', 'm03', '2026-10-27', 13200000, 'Agus P.', '2026-11-27'],
+    ['s04', 'm04', '2026-11-06', 19000000, 'Dewi L.', '2026-12-06'], ['s05', 'm05', '2026-11-15', 12500000, 'Hendra K.', ''], ['s06', 'm06', '2026-11-22', 25500000, 'Fajar N.', '2026-12-22'],
+    ['s07', 'm07', '2026-12-04', 26000000, 'Sinta M.', '2027-01-04'], ['s08', 'm08', '2026-12-09', 7500000, 'Joko T.', ''], ['s09', 'm09', '2026-12-14', 10200000, 'Yanti R.', '']
+  ],
+  payments: [
+    ['p01', 's01', '2026-10-05', 10000000, 'DP'], ['p02', 's01', '2026-11-05', 2000000, 'Cicilan 1'], ['p03', 's02', '2026-10-18', 23500000, 'Lunas'], ['p04', 's03', '2026-10-27', 10000000, 'DP'],
+    ['p05', 's04', '2026-11-06', 8000000, 'DP'], ['p06', 's04', '2026-11-20', 4000000, 'Cicilan 1'], ['p07', 's05', '2026-11-15', 12500000, 'Lunas'], ['p08', 's06', '2026-11-22', 20000000, 'DP'],
+    ['p09', 's06', '2026-12-10', 3000000, 'Cicilan 1'], ['p10', 's07', '2026-12-04', 15000000, 'DP'], ['p11', 's08', '2026-12-09', 7500000, 'Lunas'], ['p12', 's09', '2026-12-14', 10200000, 'Lunas']
+  ],
+  expenses: [
+    ['2026-10-02', 'Sewa tempat', 1500000], ['2026-10-05', 'Gaji karyawan', 1200000], ['2026-10-12', 'Listrik & air', 280000], ['2026-10-15', 'Iklan & promosi', 450000], ['2026-10-20', 'Internet & pulsa', 150000], ['2026-10-25', 'Transport', 200000],
+    ['2026-11-02', 'Sewa tempat', 1500000], ['2026-11-05', 'Gaji karyawan', 1200000], ['2026-11-12', 'Listrik & air', 310000], ['2026-11-15', 'Iklan & promosi', 600000], ['2026-11-20', 'Internet & pulsa', 150000], ['2026-11-22', 'Komisi sales', 300000], ['2026-11-26', 'Transport', 180000],
+    ['2026-12-02', 'Sewa tempat', 1500000], ['2026-12-05', 'Gaji karyawan', 1200000], ['2026-12-12', 'Listrik & air', 295000], ['2026-12-14', 'Iklan & promosi', 500000], ['2026-12-15', 'Internet & pulsa', 150000], ['2026-12-16', 'Komisi sales', 250000], ['2026-12-17', 'Lain-lain', 120000]
+  ],
+  owner: [
+    ['2026-10-08', 'setoran', 'Tambah modal beli stok', 10000000], ['2026-10-30', 'prive', 'Kebutuhan keluarga', 2000000], ['2026-11-29', 'prive', 'Cicilan rumah', 2500000], ['2026-12-10', 'prive', 'Uang pribadi', 1500000]
+  ]
+};
+async function loadSample() {
+  if (!db) return;
+  const w = [];
+  SAMPLE.motors.forEach(([id, nama, nopol, tglBeli, beli, pemasok]) => w.push(['motors', id, { nama, nopol, noRangka: '', tglBeli, beli, pemasok, contoh: true }]));
+  SAMPLE.repairs.forEach(([id, motorId, tgl, ket, nominal]) => w.push(['repairs', id, { motorId, tgl, ket, nominal, contoh: true }]));
+  SAMPLE.sales.forEach(([id, motorId, tgl, harga, pembeli, tempo]) => w.push(['sales', id, { motorId, tgl, harga, pembeli, tempo, contoh: true }]));
+  SAMPLE.payments.forEach(([id, saleId, tgl, nominal, ket]) => w.push(['payments', id, { saleId, tgl, nominal, ket, contoh: true }]));
+  SAMPLE.expenses.forEach(([tgl, kat, nominal], i) => w.push(['expenses', 'e' + pad(i + 1), { tgl, kat, ket: '', nominal, contoh: true }]));
+  SAMPLE.owner.forEach(([tgl, jenis, ket, nominal], i) => w.push(['owner', 'o' + pad(i + 1), { tgl, jenis, ket, nominal, contoh: true }]));
+  const status = $('status'); const prev = status.textContent;
+  try {
+    for (let i = 0; i < w.length; i++) { status.textContent = 'Mengisi data contoh ' + (i + 1) + ' dari ' + w.length + '…'; await db.collection(w[i][0]).doc(w[i][1]).set(w[i][2]); }
+    toast('Data contoh terisi.');
+  } catch (e) { toast(errText(e)); }
+  status.textContent = prev; updateStatus();
+}
+async function clearSample() {
+  if (!db) return;
+  const del = [];
+  COLS.forEach(c => state[c].filter(x => x.contoh).forEach(x => del.push([c, x.id])));
+  try {
+    for (let i = 0; i < del.length; i++) { $('status').textContent = 'Menghapus data contoh ' + (i + 1) + ' dari ' + del.length + '…'; await db.collection(del[i][0]).doc(del[i][1]).delete(); }
+    toast('Data contoh dihapus.');
+  } catch (e) { toast(errText(e)); }
+  updateStatus();
+}
+
+function csvCell(v) { const s = String(v == null ? '' : v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+async function exportCsv() {
+  if (!dl) return;
+  const { start, end } = getRange();
+  const sold = D.sales.filter(x => inR(x.tgl, start, end)).sort((a, b) => a.tgl.localeCompare(b.tgl));
+  const head = ['Tanggal jual', 'Motor', 'Nomor polisi', 'Pembeli', 'Harga beli', 'Biaya perbaikan', 'Modal', 'Harga jual', 'Laba', 'Sudah dibayar', 'Sisa'];
+  const lines = sold.map(s => { const m = D.mBy[s.motorId], md = modal(m), pd = paidOf(s); return [s.tgl, m.nama, m.nopol, s.pembeli, Number(m.beli), repairTotal(m), md, Number(s.harga), Number(s.harga) - md, pd, Number(s.harga) - pd]; });
+  const text = '\uFEFFsep=;\n' + [head].concat(lines).map(r => r.map(csvCell).join(';')).join('\n');
+  const name = 'laba-per-motor-' + periodLabel().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
+  try { await dl.save({ filename: name, data: text }); } catch (e) { if (e && e.code !== 'declined') toast('Unduhan tidak bisa dilakukan di tampilan ini.'); }
+}
+
+/* ---------- peristiwa ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if (act === 'goto') { location.hash = id; return; }
+  if (act === 'jual') return openSale(id);
+  if (act === 'perbaikan') return openRepair(id);
+  if (act === 'bayar') return openPay(id);
+  if (act === 'sample') { el.disabled = true; await loadSample(); el.disabled = false; return; }
+  if (act === 'clearSample') {
+    if (!el.dataset.armed) { el.dataset.armed = '1'; const t = el.textContent; el.textContent = 'Yakin hapus semua data contoh?'; setTimeout(() => { delete el.dataset.armed; el.textContent = t; }, 3500); return; }
+    delete el.dataset.armed; el.textContent = 'Hapus data contoh'; return clearSample();
+  }
+  if (act === 'csv') return exportCsv();
+  if (act === 'salin') {
+    const x = piutangRows[Number(id)]; if (!x) return;
+    const text = 'Halo ' + x.s.pembeli + ', kami mengingatkan sisa pembayaran ' + x.m.nama + ' sebesar ' + rp(x.sisa) + ' dengan jatuh tempo ' + fmtDate(x.s.tempo) + '. Terima kasih.';
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (err) { ok = false; }
+    if (ok) { el.textContent = 'Tersalin'; setTimeout(() => { el.textContent = 'Salin pengingat'; }, 1800); }
+    else { const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = text; el.closest('td').appendChild(sub); }
+    return;
+  }
+  if (act === 'del') {
+    if (!el.dataset.armed) {
+      el.dataset.armed = '1'; const t = el.textContent; el.textContent = 'Yakin?';
+      setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = t; } }, 3000); return;
+    }
+    el.disabled = true; await doDelete(el.dataset.kind, id);
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.classList && t.classList.contains('money')) { const p = $(t.id + '-p'); if (p) p.textContent = t.value !== '' && Number(t.value) >= 0 ? rp(Number(t.value)) : ''; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('overlay').hidden) closeModal(); });
+$('overlay').addEventListener('mousedown', e => { if (e.target === $('overlay')) closeModal(); });
+$('mClose').addEventListener('click', closeModal);
+window.addEventListener('hashchange', () => { readHash(); closeModal(); render(); window.scrollTo(0, 0); });
+
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => { P.mode = b.dataset.mode; syncPeriodUI(); render(); }));
+$('pPrev').addEventListener('click', () => shiftPeriod(-1));
+$('pNext').addEventListener('click', () => shiftPeriod(1));
+$('pNow').addEventListener('click', () => { const t = todayISO(); P.day = t; P.month = t.slice(0, 7); P.year = Number(t.slice(0, 4)); syncPeriodUI(); render(); });
+$('pDay').addEventListener('change', () => { P.day = $('pDay').value || todayISO(); syncPeriodUI(); render(); });
+$('pMonth').addEventListener('change', () => { P.month = $('pMonth').value || todayISO().slice(0, 7); syncPeriodUI(); render(); });
+$('pYear').addEventListener('change', () => { const y = Number($('pYear').value); P.year = y >= 2000 && y <= 2100 ? y : new Date().getFullYear(); syncPeriodUI(); render(); });
+$('pFrom').addEventListener('change', () => { P.from = $('pFrom').value; syncPeriodUI(); render(); });
+$('pTo').addEventListener('change', () => { P.to = $('pTo').value; syncPeriodUI(); render(); });
+document.querySelectorAll('#motorFilter button').forEach(b => b.addEventListener('click', () => { motorFilter = b.dataset.mf; render(); }));
+
+/* ---------- status data ---------- */
+let loadTimer = 0;
+function updateStatus() {
+  const el = $('status');
+  if (!db) { el.textContent = ''; el.className = 'status'; return; }
+  const n = Object.keys(loaded).length;
+  if (n < COLS.length) return;
+  el.className = 'status';
+  el.textContent = (canWrite ? 'Tersimpan otomatis' : 'Hanya bisa melihat');
+}
+
+/* ---------- penyimpanan Supabase ---------- */
+const SUPABASE_URL = 'https://vbhtpfhspijvjrtxibsc.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZiaHRwZmhzcGlqdmpydHhpYnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NjA3MjksImV4cCI6MjExMzEzNjcyOX0.KCj45stRZ0R4Yu-Wemk-jzd43ASsW2AaUAXIyja_XeI';
+function makeDb() {
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(36).slice(2));
+  const check = r => { if (r.error) throw r.error; return r; };
+  const reloaders = {}, timers = {};
+  const poke = name => { clearTimeout(timers[name]); timers[name] = setTimeout(() => reloaders[name] && reloaders[name](), 150); };
+  sb.channel('records-rt').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, p => {
+    const n = (p.new && p.new.collection) || (p.old && p.old.collection);
+    if (n) poke(n); else Object.keys(reloaders).forEach(poke);
+  }).subscribe();
+  return {
+    collection(name) {
+      return {
+        doc(id) {
+          id = id || uid();
+          return {
+            id,
+            async set(data) { check(await sb.from('records').upsert({ collection: name, id, data })); poke(name); },
+            async delete() { check(await sb.from('records').delete().eq('collection', name).eq('id', id)); poke(name); }
+          };
+        },
+        async add(data) { const r = this.doc(); await r.set(data); return r; },
+        onSnapshot(ok, fail) {
+          const load = async () => {
+            try {
+              const r = await sb.from('records').select('id,data').eq('collection', name);
+              if (r.error) throw r.error;
+              ok({ docs: r.data.map(x => ({ id: x.id, data: () => x.data })), metadata: { fromCache: false } });
+            } catch (e) { fail && fail(e); }
+          };
+          reloaders[name] = load; load(); setInterval(load, 20000);
+        }
+      };
+    }
+  };
+}
+function makeDownloads() {
+  return { async save({ filename, data }) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  } };
+}
+
+/* ---------- mulai ---------- */
+async function init() {
+  readHash(); syncPeriodUI(); bindForms(); derive(); render();
+  try { db = makeDb(); } catch (e) { db = null; }
+  dl = makeDownloads();
+  canWrite = true;
+  document.body.classList.toggle('ro', !canWrite);
+  if (!db) { updateStatus(); render(); return; }
+  loadTimer = setTimeout(() => { if (Object.keys(loaded).length < COLS.length) { $('status').textContent = 'Data belum bisa dijangkau. Tampilan mungkin belum terbaru.'; $('status').className = 'status bad'; } }, 10000);
+  COLS.forEach(c => {
+    db.collection(c).onSnapshot(snap => {
+      state[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (!snap.metadata.fromCache) loaded[c] = true;
+      if (Object.keys(loaded).length === COLS.length) clearTimeout(loadTimer);
+      updateStatus(); schedule();
+    }, err => { $('status').textContent = 'Data tidak bisa dibaca saat ini.'; $('status').className = 'status bad'; });
+  });
+  render();
+}
+init();
+</script>
+
+</body></html>
